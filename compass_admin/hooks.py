@@ -11,3 +11,7 @@ add_to_apps_screen = [
 ]
 
 website_route_rules = [{"from_route": "/admin/<path:app_path>", "to_route": "admin"}]
+
+# The setup of the other apps of the site, only for the installed ones (COMPASS REQ-108).
+after_install = "compass_admin.setup.run"
+after_migrate = "compass_admin.setup.run"
