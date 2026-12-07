@@ -7,7 +7,7 @@ import frappe
 import requests
 from frappe import _
 
-from compass_admin.validation import ROLES
+from compass_admin.validation import offered_roles
 from compass_sso import keycloak, store
 
 TIMEOUT_SECONDS = 5
@@ -186,15 +186,19 @@ def _client_uuid(client: str, access_token: str) -> str:
 	return found[0]["id"]
 
 
+def roles_of_installed_apps() -> dict[str, tuple[str, ...]]:
+	return offered_roles(frappe.get_installed_apps())
+
+
 def list_roles() -> list[dict]:
 	"""The roles an admin hands out, in the order of validation.ROLES."""
-	return [{"client": client, "role": name} for client, names in ROLES.items() for name in names]
+	return [{"client": client, "role": name} for client, names in roles_of_installed_apps().items() for name in names]
 
 
 def _held_roles(owner: str, access_token: str) -> list[dict]:
 	"""The roles of a user itself ("owner" is `/users/<id>`)."""
 	held = []
-	for client, names in ROLES.items():
+	for client, names in roles_of_installed_apps().items():
 		mapped = _request("GET", f"{owner}/role-mappings/clients/{_client_uuid(client, access_token)}", access_token).json()
 		held += [{"client": client, "role": r["name"]} for r in mapped if r["name"] in names]
 	return held

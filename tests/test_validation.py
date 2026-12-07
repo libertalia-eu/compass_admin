@@ -68,3 +68,15 @@ class RoleTest(unittest.TestCase):
 		for client, name in (("compass-admin", "Company Admin"), ("realm-management", "manage-clients"), ("nextcloud", "admin"), ("crm", "Raven Nutzer"), ("x", "y")):
 			with self.assertRaises(ValueError, msg=name):
 				validation.role(client, name)
+
+	def test_refuses_the_roles_of_an_absent_app(self):
+		with self.assertRaises(ValueError):
+			validation.role("raven", "Raven Nutzer", validation.offered_roles(["frappe", "crm"]))
+
+
+class OfferedRolesTest(unittest.TestCase):
+	def test_leaves_out_absent_product_apps(self):
+		self.assertEqual(list(validation.offered_roles(["frappe", "crm", "compass_admin"])), ["crm", "nextcloud"])
+
+	def test_all_apps_offer_all_roles(self):
+		self.assertEqual(validation.offered_roles(["frappe", "telephony", "helpdesk", "crm", "raven"]), validation.ROLES)
