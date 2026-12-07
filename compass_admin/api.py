@@ -93,5 +93,5 @@ def get_user_roles(user_id: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def set_user_role(user_id: str, client: str, role: str, granted: int) -> None:
 	"""Gives a user a role (granted 1) or takes it away (0); Keycloak refuses roles the admin does not hold."""
-	name_of_client, name = _checked(lambda value: validation.role(*value), (client, role))
+	name_of_client, name = _checked(lambda value: validation.role(*value, keycloak_admin.roles_of_installed_apps()), (client, role))
 	keycloak_admin.set_user_role(_checked(validation.user_id, user_id), name_of_client, name, _flag(granted))

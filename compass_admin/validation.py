@@ -14,6 +14,8 @@ ROLES = {
 	"raven": ("Raven Nutzer", "Raven Admin"),
 	"nextcloud": ("Nextcloud Nutzer", "Nextcloud Admin"),
 }
+# The clients named after a product app a customer system may leave out (COMPASS REQ-110); Nextcloud is always there.
+PRODUCT_APP_CLIENTS = ("crm", "helpdesk", "raven")
 LOCALES = ("de", "en")  # the languages of the realm and of compass_sso
 
 
@@ -56,8 +58,13 @@ def locale(value: str) -> str:
 	return value
 
 
-def role(client: str, name: str) -> tuple[str, str]:
+def offered_roles(installed_apps: list[str]) -> dict[str, tuple[str, ...]]:
+	"""ROLES without the clients of product apps the site lacks: the realm keeps them, so an app added later needs no realm change."""
+	return {client: names for client, names in ROLES.items() if client not in PRODUCT_APP_CLIENTS or client in installed_apps}
+
+
+def role(client: str, name: str, roles: dict[str, tuple[str, ...]] = ROLES) -> tuple[str, str]:
 	"""Only the roles an admin hands out: the user and admin role of each app."""
-	if name not in ROLES.get(client, ()):
+	if name not in roles.get(client, ()):
 		raise ValueError("The role is not available.")
 	return client, name
