@@ -6,7 +6,9 @@ install-app or migrate, so a failed step is never silent.
 import os
 
 import frappe
+from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
 from frappe.permissions import add_permission, update_permission_property
+from frappe.utils import getdate, nowdate
 
 from compass_admin import app_setup
 
@@ -35,6 +37,63 @@ def raven_workspace(installed):
 	frappe.db.set_single_value("Raven Settings", "setup_completed", 1)
 	frappe.db.set_single_value("Website Settings", "app_name", "Chat")
 	frappe.cache.delete_key("bootinfo")
+
+
+def crm_currency(installed):
+	"""CRM without a currency converts every amount to USD with a rate it fetches online (COMPASS REQ-126): it gets the
+	currency of the site (COMPASS_CURRENCY, set by the setup of the site). A currency set in CRM stays."""
+	currency = frappe.db.get_default("currency")
+	if _site_is_set_up() and currency and not frappe.db.get_single_value("FCRM Settings", "currency"):
+		frappe.db.set_single_value("FCRM Settings", "currency", currency)
+
+
+def erpnext_company(installed):
+	"""ERPNext gets its company from the customer configuration with the stages of its setup wizard (COMPASS REQ-124): the
+	wizard needs System Manager, which no Keycloak group gives. Only once: a site with a company keeps it and its accounts,
+	also when the configuration changed. It waits until the site itself is set up (language, country, currency)."""
+	if not _site_is_set_up():
+		return
+	if frappe.db.count("Company"):
+		frappe.db.set_value("Installed Application", {"app_name": "erpnext"}, "is_setup_complete", 1)
+		return
+	chart = os.environ.get("COMPASS_CHART_OF_ACCOUNTS", "")
+	if chart not in app_setup.CHARTS:
+		frappe.throw(f"COMPASS_CHART_OF_ACCOUNTS must be one of {', '.join(app_setup.CHARTS)}, not {chart!r}")
+	name = os.environ.get("COMPASS_COMPANY_NAME") or "Libertalia"
+	first, last = app_setup.fiscal_year(getdate(nowdate()), os.environ.get("COMPASS_FISCAL_YEAR_START") or "01-01")
+	# The stages read the currency of the System Settings, which the setup of the site keeps as a default value.
+	frappe.db.set_single_value("System Settings", "currency", frappe.db.get_default("currency"))
+	frappe.db.set_value("Installed Application", {"app_name": "erpnext"}, "is_setup_complete", 0)
+	setup_complete(
+		{
+			"company_name": name,
+			"company_abbr": os.environ.get("COMPASS_COMPANY_ABBR") or app_setup.company_abbr(name),
+			"chart_of_accounts": app_setup.CHARTS[chart],
+			"fy_start_date": str(first),
+			"fy_end_date": str(last),
+		}
+	)
+
+
+def crm_erpnext_integration(installed):
+	"""CRM and ERPNext on one site: the ERPNext integration of CRM is switched on once, so a deal in the status Won creates an
+	ERPNext customer (COMPASS REQ-124). Saving it creates Custom Fields, which needs System Manager, so Company Admin cannot.
+	Once means while CRM has no ERPNext company: a site where Sales Manager switched it off stays off."""
+	company = frappe.defaults.get_global_default("company")
+	if "crm" not in installed or not company or frappe.db.get_single_value("ERPNext CRM Settings", "erpnext_company"):
+		return
+	frappe.db.set_single_value("CRM Settings", "enable_frappe_crm_data_synchronization", 1)
+	settings = frappe.get_single("ERPNext CRM Settings")
+	settings.update(
+		{
+			"enabled": 1,
+			"is_erpnext_in_different_site": 0,
+			"erpnext_company": company,
+			"create_customer_on_status_change": 1,
+			"deal_status": "Won",
+		}
+	)
+	settings.save(ignore_permissions=True)
 
 
 def grant_helpdesk_settings_permissions(installed):
@@ -91,6 +150,12 @@ def app_subdomains(installed):
 		os.symlink(site, path)
 
 
+def _site_is_set_up():
+	"""The setup of the site (language, country, currency, COMPASS REQ-030) is done: before it, after_install of a new site
+	sees the defaults of Frappe, such as the currency INR."""
+	return bool(frappe.db.get_value("Installed Application", {"app_name": "frappe"}, "is_setup_complete"))
+
+
 def _has_rights(doctype, rights):
 	filters = {"parent": doctype, "role": COMPANY_ADMIN, "permlevel": 0, **{right: 1 for right in rights}}
 	return frappe.db.exists("Custom DocPerm", filters)
@@ -104,6 +169,9 @@ def _grant(doctype, rights):
 
 STEPS = {
 	"raven_workspace": raven_workspace,
+	"crm_currency": crm_currency,
+	"erpnext_company": erpnext_company,
+	"crm_erpnext_integration": crm_erpnext_integration,
 	"grant_helpdesk_settings_permissions": grant_helpdesk_settings_permissions,
 	"remove_welcome_ticket": remove_welcome_ticket,
 	"company_admin_role": company_admin_role,
