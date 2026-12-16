@@ -58,7 +58,10 @@ def erpnext_company(installed):
 		return
 	chart = os.environ.get("COMPASS_CHART_OF_ACCOUNTS", "")
 	if chart not in app_setup.CHARTS:
-		frappe.throw(f"COMPASS_CHART_OF_ACCOUNTS must be one of {', '.join(app_setup.CHARTS)}, not {chart!r}")
+		frappe.throw(
+			f"COMPASS_CHART_OF_ACCOUNTS must be one of {', '.join(app_setup.CHARTS)}, not {chart!r}",
+			title="ERPNext company: no chart of accounts",
+		)
 	name = os.environ.get("COMPASS_COMPANY_NAME") or "Libertalia"
 	first, last = app_setup.fiscal_year(getdate(nowdate()), os.environ.get("COMPASS_FISCAL_YEAR_START") or "01-01")
 	# The stages read the currency of the System Settings, which the setup of the site keeps as a default value.
@@ -73,6 +76,9 @@ def erpnext_company(installed):
 			"fy_end_date": str(last),
 		}
 	)
+	# setup_complete returns without a word when another setup holds its lock: the company must exist now.
+	if not frappe.db.count("Company"):
+		frappe.throw("The setup stages of ERPNext ended without a company", title="ERPNext company: not created")
 
 
 def crm_erpnext_integration(installed):
