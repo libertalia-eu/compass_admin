@@ -12,10 +12,12 @@ ROLES = {
 	"crm": ("CRM Nutzer", "CRM Admin"),
 	"helpdesk": ("Helpdesk Nutzer", "Helpdesk Admin"),
 	"raven": ("Raven Nutzer", "Raven Admin"),
+	"erpnext": ("ERPNext User", "ERPNext Admin"),
+	"hrms": ("HR User", "HR Admin"),
 	"nextcloud": ("Nextcloud Nutzer", "Nextcloud Admin"),
 }
 # The clients named after a product app a customer system may leave out (COMPASS REQ-110); Nextcloud is always there.
-PRODUCT_APP_CLIENTS = ("crm", "helpdesk", "raven")
+PRODUCT_APP_CLIENTS = ("crm", "helpdesk", "raven", "erpnext", "hrms")
 LOCALES = ("de", "en")  # the languages of the realm and of compass_sso
 
 

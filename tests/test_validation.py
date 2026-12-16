@@ -78,5 +78,10 @@ class OfferedRolesTest(unittest.TestCase):
 	def test_leaves_out_absent_product_apps(self):
 		self.assertEqual(list(validation.offered_roles(["frappe", "crm", "compass_admin"])), ["crm", "nextcloud"])
 
+	def test_erpnext_without_hrms_offers_only_its_own_roles(self):
+		offered = validation.offered_roles(["frappe", "erpnext"])
+		self.assertEqual(offered["erpnext"], ("ERPNext User", "ERPNext Admin"))
+		self.assertNotIn("hrms", offered)
+
 	def test_all_apps_offer_all_roles(self):
-		self.assertEqual(validation.offered_roles(["frappe", "telephony", "helpdesk", "crm", "raven"]), validation.ROLES)
+		self.assertEqual(validation.offered_roles(["frappe", "telephony", "helpdesk", "crm", "raven", "erpnext", "hrms"]), validation.ROLES)
